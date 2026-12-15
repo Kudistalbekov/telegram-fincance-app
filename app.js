@@ -63,16 +63,27 @@ function enhanceSelect(select) {
   const menu = document.createElement('div');
   menu.className = 'custom-select-menu';
   menu.setAttribute('role', 'listbox');
+  const supportsPopover = typeof menu.showPopover === 'function';
+  const dialog = select.closest('dialog');
+  if (supportsPopover) menu.setAttribute('popover', 'manual');
   wrapper.append(trigger);
-  document.body.append(menu);
+  (dialog || document.body).append(menu);
   wrapper.customSelectMenu = menu;
+  wrapper.customSelectDialog = dialog;
   trigger.addEventListener('click', () => {
     const shouldOpen = !wrapper.classList.contains('open');
     closeCustomSelects();
-    wrapper.classList.toggle('open', shouldOpen);
-    menu.classList.toggle('open', shouldOpen);
-    trigger.setAttribute('aria-expanded', String(shouldOpen));
-    if (shouldOpen) positionCustomSelect(wrapper);
+    if (shouldOpen) {
+      wrapper.classList.add('open');
+      menu.classList.add('open');
+      if (supportsPopover) {
+        try { menu.showPopover(); } catch { /* popup is already open */ }
+      } else {
+        dialog?.classList.add('select-popup-open');
+      }
+      trigger.setAttribute('aria-expanded', 'true');
+      positionCustomSelect(wrapper);
+    }
   });
   syncCustomSelect(select);
 }
@@ -80,7 +91,12 @@ function enhanceSelect(select) {
 function closeCustomSelects() {
   document.querySelectorAll('.custom-select.open').forEach((wrapper) => {
     wrapper.classList.remove('open');
-    wrapper.customSelectMenu?.classList.remove('open');
+    const menu = wrapper.customSelectMenu;
+    menu?.classList.remove('open');
+    if (typeof menu?.hidePopover === 'function') {
+      try { menu.hidePopover(); } catch { /* popup is already closed */ }
+    }
+    wrapper.customSelectDialog?.classList.remove('select-popup-open');
     wrapper.querySelector('.custom-select-trigger')?.setAttribute('aria-expanded', 'false');
   });
 }
@@ -123,6 +139,10 @@ function syncCustomSelect(select) {
     select.value = button.dataset.selectValue;
     wrapper.classList.remove('open');
     menu.classList.remove('open');
+    if (typeof menu.hidePopover === 'function') {
+      try { menu.hidePopover(); } catch { /* popup is already closed */ }
+    }
+    wrapper.customSelectDialog?.classList.remove('select-popup-open');
     trigger.setAttribute('aria-expanded', 'false');
     syncCustomSelect(select);
     select.dispatchEvent(new Event('change', { bubbles: true }));
